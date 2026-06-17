@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Кошик | Dice & Board</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f8fafc; padding: 20px; }
+        .box { max-width: 600px; margin: 40px auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .item { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f1f5f9; }
+        .btn { background: #10b981; color: white; border: none; padding: 12px; border-radius: 8px; width: 100%; font-weight: bold; cursor: pointer; text-decoration: center; display: block; text-align: center; margin-top: 15px; }
+        .btn-del { background: #ef4444; padding: 4px 8px; font-size: 12px; width: auto; }
+    </style>
+</head>
+<body>
+<div class="box">
+    <h2>🛒 Ваш Кошик</h2>
+    <div id="list" style="margin: 20px 0;">Завантаження товарів...</div>
+    <h3 style="margin-top:15px;">Разом: <span id="total">0</span> грн</h3>
+    
+    <a href="order.html" id="order-btn" class="btn">➡️ Перейти до оформлення</a>
+    <a href="index.html" style="background:#64748b;" class="btn">↩️ Назад до каталогу</a>
+</div>
+
+<script>
+    const user = localStorage.getItem('username');
+
+    async function loadCart() {
+        const res = await fetch(`/api/cart/${user}`);
+        const items = await res.json();
+        const container = document.getElementById('list');
+        
+        if (items.length === 0) {
+            container.innerHTML = 'Кошик порожній.';
+            document.getElementById('order-btn').style.display = 'none';
+            document.getElementById('total').innerText = '0';
+            return;
+        }
+
+        container.innerHTML = '';
+        let total = 0;
+        items.forEach(item => {
+            total += item.price;
+            container.innerHTML += `
+                <div class="item">
+                    <span>${item.title}</span>
+                    <div>
+                        <span style="margin-right:10px;">${item.price} грн</span>
+                        <button class="btn-del" style="color:white; border:none; border-radius:4px; cursor:pointer;" onclick="removeItem(${item.cart_item_id})">Видалити</button>
+                    </div>
+                </div>`;
+        });
+        document.getElementById('total').innerText = total;
+    }
+
+    async function removeItem(id) {
+        await fetch(`/api/cart/remove/${id}`, { method: 'DELETE' });
+        loadCart();
+    }
+
+    if (!user) { location.href = 'index.html'; } else { loadCart(); }
+</script>
+</body>
+</html>

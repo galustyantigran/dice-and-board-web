@@ -7,114 +7,119 @@ const app = express();
 app.use(express.json());
 app.use(cors());
 
-// Підключення або створення локальної файлової БД SQLite
 const db = new sqlite3.Database(path.join(__dirname, 'database.sqlite'), (err) => {
-    if (err) console.error('Помилка підключення до БД:', err.message);
-    else console.log('Успішно підключено до бази даних SQLite.');
+    if (err) console.error('Помилка БД:', err.message);
 });
 
-// Ініціалізація структури таблиць відповідно до схем проєкту
+// Ініціалізація БД
 db.serialize(() => {
-    // 1. Таблиця користувачів
     db.run(`CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         username TEXT UNIQUE,
-        balance REAL DEFAULT 1000.00
+        password TEXT,
+        balance REAL DEFAULT 2000.00
     )`);
 
-    // 2. Таблиця каталогу настільних ігор
     db.run(`CREATE TABLE IF NOT EXISTS games (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         title TEXT,
         price REAL
     )`);
 
-    // 3. Таблиця фінансових логів (Транзакцій)
+    db.run(`CREATE TABLE IF NOT EXISTS cart (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT,
+        game_id INTEGER,
+        FOREIGN KEY (game_id) REFERENCES games(id)
+    )`);
+
     db.run(`CREATE TABLE IF NOT EXISTS purchase_history (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         username TEXT,
-        game_title TEXT,
         amount REAL,
+        city TEXT,
+        delivery_method TEXT,
+        payment_method TEXT,
         status TEXT,
         timestamp TEXT DEFAULT CURRENT_TIMESTAMP
     )`);
 
-    // Наповнення бази тестовими даними, якщо вона порожня
     db.get("SELECT COUNT(*) as count FROM games", (err, row) => {
         if (row && row.count === 0) {
             db.run("INSERT INTO games (title, price) VALUES ('Монополія (Класична)', 250.00)");
             db.run("INSERT INTO games (title, price) VALUES ('Каркасон (Базова версія)', 420.00)");
             db.run("INSERT INTO games (title, price) VALUES ('Жах Аркгема', 850.00)");
             db.run("INSERT INTO games (title, price) VALUES ('Catan (Колонізатори)', 1200.00)");
-            console.log('Базу даних успішно ініціалізовано тестовими іграми.');
         }
     });
 
-    // Створимо тестового користувача для демонстрації
-    db.run("INSERT OR IGNORE INTO users (id, username, balance) VALUES (1, 'Tigran', 1000.00)");
+    db.run("INSERT OR IGNORE INTO users (id, username, password, balance) VALUES (1, 'Tigran', 'admin123', 2000.00)");
 });
 
-// 1. GET /api/games — Отримання каталогу ігор (Сценарій 3)
-app.get('/api/games', (req, res) => {
-    db.all("SELECT * FROM games", [], (err, rows) => {
-        if (err) return res.status(500).json({ error: err.message });
-        res.json(rows);
+// API Маршрути
+app.post('/api/auth/login', (req, res) => {
+    const { username, password } = req.body;
+    db.get("SELECT * FROM users WHERE username = ? AND password = ?", [username, password], (err, user) => {
+        if (err || !user) return res.status(401).json({ status: "error", message: "Невірний логін або пароль!" });
+        res.json({ status: "success", username: user.username, balance: user.balance, token: "mock-jwt-token-xyz" });
     });
 });
 
-// 2. GET /api/user — Отримання поточного балансу
 app.get('/api/user/:username', (req, res) => {
     db.get("SELECT username, balance FROM users WHERE username = ?", [req.params.username], (err, row) => {
-        if (err || !row) return res.status(404).json({ error: "Користувача не знайдено" });
+        if (err || !row) return res.status(404).json({ error: "Не знайдено" });
         res.json(row);
     });
 });
 
-// 3. POST /api/purchase — Обробка придбання (Сценарій 4 та Схема 2.6)
-app.post('/api/purchase', (req, res) => {
-    const { username, gameId, title, price } = req.body;
+app.get('/api/games', (req, res) => {
+    db.all("SELECT * FROM games", [], (err, rows) => res.json(rows || []));
+});
 
-    db.get("SELECT balance FROM users WHERE username = ?", [username], (err, user) => {
-        if (err || !user) {
-            return res.status(404).json({ status: "error", message: "Користувача не знайдено." });
-        }
+app.post('/api/cart/add', (req, res) => {
+    const { username, gameId } = req.body;
+    db.run("INSERT INTO cart (username, game_id) VALUES (?, ?)", [username, gameId], () => res.json({ status: "success" }));
+});
 
-        // ПЕРЕВІРКА БАЛАНСУ (Сценарій відмови)
-        if (user.balance < price) {
-            // Фіксуємо спробу невдалої транзакції в лог бази даних
-            db.run("INSERT INTO purchase_history (username, game_title, amount, status) VALUES (?, ?, ?, 'REJECTED: Insufficient funds')", 
-                [username, title, price]);
-            
-            // Повертаємо помилку 402 Payment Required відповідно до специфікації
-            return res.status(402).json({ 
-                status: "error", 
-                message: `Помилка оплати! Недостатньо коштів. Вартість: ${price} грн, ваш баланс: ${user.balance} грн.` 
-            });
-        }
+app.get('/api/cart/:username', (req, res) => {
+    const query = `SELECT cart.id as cart_item_id, games.title, games.price FROM cart JOIN games ON cart.game_id = games.id WHERE cart.username = ?`;
+    db.all(query, [req.params.username], (err, rows) => res.json(rows || []));
+});
 
-        // УСПІШНИЙ СЦЕНАРІЙ (Зменшення балансу)
-        const newBalance = user.balance - price;
-        
-        db.serialize(() => {
-            // Оновлення рахунку користувача
-            db.run("UPDATE users SET balance = ? WHERE username = ?", [newBalance, username]);
-            
-            // Запис успішної транзакції в історію
-            db.run("INSERT INTO purchase_history (username, game_title, amount, status) VALUES (?, ?, ?, 'SUCCESS')", 
-                [username, title, price]);
+app.delete('/api/cart/remove/:id', (req, res) => {
+    db.run("DELETE FROM cart WHERE id = ?", [req.params.id], () => res.json({ status: "success" }));
+});
 
-            res.json({ 
-                status: "success", 
-                message: `Придбання успішне! Гра "${title}" додана до вашої бібліотеки.`, 
-                balance: newBalance 
+app.post('/api/purchase/checkout', (req, res) => {
+    const { username, token, city, deliveryMethod, paymentMethod } = req.body;
+
+    if (!token || token !== "mock-jwt-token-xyz") return res.status(403).json({ status: "error", message: "Помилка сесії!" });
+
+    const priceQuery = `SELECT SUM(games.price) as total FROM cart JOIN games ON cart.game_id = games.id WHERE cart.username = ?`;
+    
+    db.get(priceQuery, [username], (err, row) => {
+        const totalCost = row.total || 0;
+        if (totalCost === 0) return res.status(400).json({ status: "error", message: "Кошик порожній!" });
+
+        db.get("SELECT balance FROM users WHERE username = ?", [username], (err, user) => {
+            if (user.balance < totalCost) {
+                db.run("INSERT INTO purchase_history (username, amount, city, delivery_method, payment_method, status) VALUES (?, ?, ?, ?, ?, 'REJECTED: Low Balance')", [username, totalCost, city, deliveryMethod, paymentMethod]);
+                return res.status(402).json({ status: "error", message: `Брак коштів! Сума: ${totalCost} грн, баланс: ${user.balance} грн.` });
+            }
+
+            const newBalance = user.balance - totalCost;
+            db.serialize(() => {
+                db.run("UPDATE users SET balance = ? WHERE username = ?", [newBalance, username]);
+                db.run("INSERT INTO purchase_history (username, amount, city, delivery_method, payment_method, status) VALUES (?, ?, ?, ?, ?, 'SUCCESS')", [username, totalCost, city, deliveryMethod, paymentMethod]);
+                db.run("DELETE FROM cart WHERE username = ?", [username]);
+                res.json({ status: "success", message: `Замовлення успішно оформлено в місто ${city}!`, balance: newBalance });
             });
         });
     });
 });
 
-// Роздача статичних сторінок з папки public
+// Налаштування роутингу сторінок
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Старт сервера
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Сервер Dice & Board запущено на порту ${PORT}`));
+app.listen(PORT, () => console.log(`Сервер працює на порту ${PORT}`));

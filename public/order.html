@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Оформлення замовлення</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f8fafc; padding: 20px; }
+        .box { max-width: 500px; margin: 40px auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        select, select, label { display: block; width: 100%; margin-bottom: 10px; font-weight: bold; }
+        select { padding: 10px; border-radius: 6px; border: 1px solid #cbd5e1; margin-top: 5px; }
+        .btn { background: #10b981; color: white; border: none; padding: 12px; border-radius: 8px; width: 100%; font-weight: bold; cursor: pointer; margin-top: 15px; }
+    </style>
+</head>
+<body>
+<div class="box">
+    <h2>📦 Доставка та Оплата</h2>
+    <p style="color:#64748b; margin-bottom:20px;">Вкажіть дані для отримання чеку</p>
+
+    <label>Місто доставки:
+        <select id="city">
+            <option value="Київ">Київ</option>
+            <option value="Одеса">Одеса</option>
+            <option value="Львів">Львів</option>
+            <option value="Харків">Харків</option>
+            <option value="Дніпро">Дніпро</option>
+        </select>
+    </label>
+
+    <label style="margin-top:15px;">Спосіб отримання:
+        <select id="delivery">
+            <option value="Нова Пошта">Нова Пошта (У відділення)</option>
+            <option value="Самовивіз з магазину">Самовивіз з магазину</option>
+        </select>
+    </label>
+
+    <label style="margin-top:15px;">Спосіб оплати:
+        <select id="payment">
+            <option value="Внутрішній баланс">Внутрішній баланс гаманця</option>
+            <option value="При отриманні">Накладений платіж (При отриманні)</option>
+        </select>
+    </label>
+
+    <button class="btn" onclick="submitOrder()">✔️ Підтвердити та придбати</button>
+    <a href="cart.html" style="background:#64748b; text-align:center; display:block; text-decoration:none; color:white; padding:12px; border-radius:8px; margin-top:10px; font-weight:bold;">Повернутися в кошик</a>
+</div>
+
+<script>
+    async function submitOrder() {
+        const username = localStorage.getItem('username');
+        const token = localStorage.getItem('token');
+        const city = document.getElementById('city').value;
+        const deliveryMethod = document.getElementById('delivery').value;
+        const paymentMethod = document.getElementById('payment').value;
+
+        const res = await fetch('/api/purchase/checkout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, token, city, deliveryMethod, paymentMethod })
+        });
+        const data = await res.json();
+
+        if (res.status === 200) {
+            alert(`🎉 Успішно!\n\n${data.message}`);
+            location.href = 'index.html'; // Повертаємо користувача на головну
+        } else {
+            alert(`❌ Помилка: ${data.message}`);
+        }
+    }
+
+    if (!localStorage.getItem('username')) { location.href = 'index.html'; }
+</script>
+</body>
+</html>
