@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dice & Board | Електронний каталог</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; color: #333; padding: 20px; }
+        header { background: #1e293b; color: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+        header h1 { font-size: 24px; }
+        .user-badge { background: #3b82f6; padding: 8px 15px; border-radius: 20px; font-weight: bold; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; margin-top: 20px; }
+        .card { background: white; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); padding: 20px; display: flex; flex-direction: column; justify-content: space-between; transition: transform 0.2s; border: 1px solid #e2e8f0; }
+        .card:hover { transform: translateY(-4px); }
+        .card h3 { font-size: 18px; margin-bottom: 10px; color: #0f172a; }
+        .card .price { font-size: 20px; font-weight: bold; color: #10b981; margin-bottom: 15px; }
+        .btn { background: #0f172a; color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; font-weight: bold; transition: background 0.2s; width: 100%; text-align: center; }
+        .btn:hover { background: #1e293b; }
+        .log-box { margin-top: 30px; background: #fff; padding: 15px; border-radius: 8px; border-left: 5px solid #3b82f6; max-height: 150px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h1>🎲 Dice & Board</h1>
+            <p>Панель тестування бізнес-сценаріїв купівлі</p>
+        </div>
+        <div class="user-badge" id="user-info">Користувач: Tigran | Баланс: ...</div>
+    </header>
+
+    <h2>Каталог настільних ігор (Реактивне SPA)</h2>
+    <div class="catalog-grid" id="catalog">Завантаження доступних товарів...</div>
+
+    <div class="log-box">
+        <strong>Лог дій системи:</strong>
+        <div id="system-log">Систему готово до роботи. Вхід виконано успішно.</div>
+    </div>
+</div>
+
+<script>
+    const current_user = "Tigran";
+
+    // Оновлення даних про користувача
+    async function updateUserInfo() {
+        try {
+            const res = await fetch(`/api/user/${current_user}`);
+            const data = await res.json();
+            document.getElementById('user-info').innerText = `Користувач: ${data.username} | Баланс: ${data.balance} грн`;
+        } catch (err) {
+            console.error("Помилка оновлення користувача");
+        }
+    }
+
+    // Завантаження карток товарів
+    async function loadCatalog() {
+        try {
+            const res = await fetch('/api/games');
+            const games = await res.json();
+            const container = document.getElementById('catalog');
+            container.innerHTML = '';
+
+            games.forEach(game => {
+                container.innerHTML += `
+                    <div class="card">
+                        <div>
+                            <h3>${game.title}</h3>
+                            <p style="color:#64748b; font-size:13px; margin-bottom:10px;">ID товару: BG-00${game.id}</p>
+                        </div>
+                        <div>
+                            <div class="price">${game.price} грн</div>
+                            <button class="btn" onclick="processPurchase(${game.id}, '${game.title}', ${game.price})">Оформити купівлю</button>
+                        </div>
+                    </div>
+                `;
+            });
+        } catch (err) {
+            document.getElementById('catalog').innerText = "Помилка завантаження даних контенту.";
+        }
+    }
+
+    // Відправка запиту на покупку (Сценарії зняття коштів/відхилення)
+    async function processPurchase(id, title, price) {
+        const log = document.getElementById('system-log');
+        try {
+            const res = await fetch('/api/purchase', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: current_user, gameId: id, title: title, price: price })
+            });
+
+            const data = await res.json();
+
+            if (res.status === 200) {
+                alert(`🎉 Успіх!\n${data.message}`);
+                log.innerHTML += `<div style="color:green;">[SUCCESS] Придбано "${title}" за ${price} грн.</div>`;
+            } else if (res.status === 402) {
+                alert(`❌ Відмова транзакції!\n${data.message}`);
+                log.innerHTML += `<div style="color:red;">[REJECTED] Брак коштів для "${title}" (${price} грн). Товар збережено в кошику.</div>`;
+            }
+            
+            // Синхронно оновлюємо інтерфейс без перезавантаження сторінки (SPA)
+            updateUserInfo();
+        } catch (err) {
+            alert("Помилка зв'язку з сервером.");
+        }
+    }
+
+    // Старт
+    updateUserInfo();
+    loadCatalog();
+</script>
+</body>
+</html>
