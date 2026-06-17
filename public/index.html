@@ -6,15 +6,31 @@
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: Arial, sans-serif; background: #f8fafc; padding: 20px; }
-        .container { max-width: 900px; margin: 0 auto; }
+        .container { max-width: 950px; margin: 0 auto; }
         #auth-screen { background: white; max-width: 400px; margin: 100px auto; padding: 30px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); text-align: center; }
-        input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #cbd5e1; border-radius: 8px; }
+        input, select { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #cbd5e1; border-radius: 8px; }
         #main-app { display: none; }
+        
         header { background: #1e293b; color: white; padding: 20px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-        .cart-btn { background: #3b82f6; color: white; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; text-decoration: none; }
-        .catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px; margin-top: 20px; }
-        .card { background: white; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; display: flex; flex-direction: column; justify-content: space-between; }
+        .header-right { display: flex; align-items: center; gap: 12px; }
+        
+        .header-btn { color: white; padding: 10px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; text-decoration: none; border: none; font-size: 14px; display: inline-flex; align-items: center; }
+        .cart-btn { background: #10b981; }
+        .profile-btn { background: #3b82f6; }
+        
+        .filter-bar { background: white; padding: 15px; border-radius: 12px; border: 1px solid #e2e8f0; display: flex; gap: 15px; margin-bottom: 20px; align-items: center; }
+        .filter-bar input, .filter-bar select { margin: 0; padding: 8px; }
+
+        .catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+        .card { background: white; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 5px rgba(0,0,0,0.02); }
+        .card img { width: 100%; height: 160px; object-fit: cover; }
+        .card-content { padding: 15px; flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between; }
+        .tag { background: #f1f5f9; color: #475569; font-size: 11px; padding: 3px 8px; border-radius: 4px; align-self: flex-start; margin-bottom: 5px; font-weight: bold; }
+        
         .btn { background: #1e293b; color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; margin-top: 10px; }
+        .logout-btn { background: #ef4444; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; margin-top: 5px; font-size: 11px; }
+        
+        .admin-panel { background: white; padding: 25px; border-radius: 12px; border: 1px solid #cbd5e1; }
     </style>
 </head>
 <body>
@@ -22,7 +38,8 @@
 
     <div id="auth-screen">
         <h2>Вхід у Dice & Board</h2>
-        <input type="text" id="username" value="Tigran" placeholder="Логін">
+        <p style="font-size: 12px; color: #64748b; margin-top: 5px;">Юзер: Tigran / admin123 | Адмін: admin / admin123</p>
+        <input type="text" id="username" value="Tigran" placeholder="Логин">
         <input type="password" id="password" value="admin123" placeholder="Пароль">
         <button class="btn" style="background:#3b82f6;" onclick="login()">Увійти</button>
     </div>
@@ -31,17 +48,43 @@
         <header>
             <div>
                 <h1>🎲 Dice & Board</h1>
-                <p id="user-badge">Завантаження...</p>
+                <span id="user-badge">Завантаження...</span> <br>
+                <button class="logout-btn" onclick="logout()">Вийти з системи</button>
             </div>
-            <a href="cart.html" class="cart-btn">🛒 Кошик (<span id="cart-count">0</span>)</a>
+            <div class="header-right" id="header-buttons-block">
+                <a href="profile.html" class="header-btn profile-btn">👤 Профіль</a>
+                <a href="cart.html" class="header-btn cart-btn">🛒 Кошик (<span id="cart-count">0</span>)</a>
+            </div>
         </header>
-        <h2>Каталог ігор</h2>
-        <div class="catalog" id="catalog-grid"></div>
+
+        <div id="user-catalog-section">
+            <div class="filter-bar">
+                <input type="text" id="search-input" placeholder="Пошук за назвою..." oninput="filterGames()">
+                <select id="category-filter" onchange="filterGames()">
+                    <option value="all">Усі категорії</option>
+                    <option value="Економічні">Економічні</option>
+                    <option value="Стратегії">Стратегії</option>
+                    <option value="Кооперативні">Кооперативні</option>
+                </select>
+            </div>
+            <h2>Каталог настольних ігор</h2>
+            <div class="catalog" id="catalog-grid" style="margin-top:15px;"></div>
+        </div>
+
+        <div id="admin-panel" style="display: none;" class="admin-panel">
+            <h2 style="color: #ef4444; margin-bottom: 15px;">📊 Панель Адміністратора КПЗ</h2>
+            <h3>Системні логи та історія транзакцій:</h3>
+            <div id="admin-orders-list" style="margin-top: 15px; font-family: monospace; background: #0f172a; color: #34d399; padding: 15px; border-radius: 8px; max-height: 400px; overflow-y: auto;">
+                Завантаження логів...
+            </div>
+        </div>
     </div>
 
 </div>
 
 <script>
+    let allGames = [];
+
     async function login() {
         const username = document.getElementById('username').value;
         const password = document.getElementById('password').value;
@@ -54,18 +97,33 @@
         if (res.status === 200) {
             localStorage.setItem('username', data.username);
             localStorage.setItem('token', data.token);
+            localStorage.setItem('role', data.role || 'user');
             checkSession();
         } else { alert(data.message); }
     }
 
     function checkSession() {
         const user = localStorage.getItem('username');
+        const role = localStorage.getItem('role');
+        
         if (user) {
             document.getElementById('auth-screen').style.display = 'none';
             document.getElementById('main-app').style.display = 'block';
-            updateUserBadge();
-            loadCatalog();
-            updateCartCount();
+            
+            if (role === 'admin') {
+                document.getElementById('user-badge').innerText = `Адміністратор системи`;
+                document.getElementById('header-buttons-block').style.display = 'none'; 
+                document.getElementById('user-catalog-section').style.display = 'none';
+                document.getElementById('admin-panel').style.display = 'block';
+                loadAdminOrders();
+            } else {
+                document.getElementById('admin-panel').style.display = 'none';
+                document.getElementById('header-buttons-block').style.display = 'flex'; 
+                document.getElementById('user-catalog-section').style.display = 'block';
+                updateUserBadge();
+                loadCatalog();
+                updateCartCount();
+            }
         }
     }
 
@@ -78,15 +136,62 @@
 
     async function loadCatalog() {
         const res = await fetch('/api/games');
-        const games = await res.json();
+        allGames = await res.json();
+        renderGames(allGames);
+    }
+
+    function renderGames(games) {
         const grid = document.getElementById('catalog-grid');
         grid.innerHTML = '';
+        if(games.length === 0) {
+            grid.innerHTML = '<p style="color:#64748b;">Нічого не знайдено за такими параметрами.</p>';
+            return;
+        }
         games.forEach(game => {
             grid.innerHTML += `
                 <div class="card">
-                    <h3>${game.title}</h3>
-                    <p style="color:#10b981; font-weight:bold; margin: 10px 0;">${game.price} грн</p>
-                    <button class="btn" onclick="addToCart(${game.id})">Додати в кошик</button>
+                    <img src="${game.image || 'https://images.unsplash.com/photo-1610890716171-6b1bb98ffd09?w=300&q=80'}" alt="game img">
+                    <div class="card-content">
+                        <div>
+                            <span class="tag">${game.category}</span>
+                            <h3>${game.title}</h3>
+                        </div>
+                        <div>
+                            <p style="color:#10b981; font-weight:bold; margin: 10px 0; font-size:18px;">${game.price} грн</p>
+                            <button class="btn" onclick="addToCart(${game.id})">Додати в кошик</button>
+                        </div>
+                    </div>
+                </div>`;
+        });
+    }
+
+    function filterGames() {
+        const searchText = document.getElementById('search-input').value.toLowerCase();
+        const selectedCategory = document.getElementById('category-filter').value;
+
+        const filtered = allGames.filter(game => {
+            const matchesSearch = game.title.toLowerCase().includes(searchText);
+            const matchesCategory = (selectedCategory === 'all') || (game.category === selectedCategory);
+            return matchesSearch && matchesCategory;
+        });
+
+        renderGames(filtered);
+    }
+
+    async function loadAdminOrders() {
+        const res = await fetch('/api/admin/orders');
+        const orders = await res.json();
+        const container = document.getElementById('admin-orders-list');
+        
+        container.innerHTML = '';
+        if(orders.length === 0) { container.innerHTML = 'Транзакцій немає.'; return; }
+        
+        orders.forEach(order => {
+            const color = order.status.includes('SUCCESS') ? '#34d399' : '#f87171';
+            container.innerHTML += `
+                <div style="border-bottom: 1px solid #334155; padding: 8px 0; color: ${color}">
+                    [${order.timestamp}] Користувач: ${order.username} | Сума: ${order.amount} грн <br>
+                    Статус: ${order.status} | Місто: ${order.city} (${order.delivery_method})
                 </div>`;
         });
     }
@@ -104,6 +209,11 @@
         const res = await fetch(`/api/cart/${localStorage.getItem('username')}`);
         const items = await res.json();
         document.getElementById('cart-count').innerText = items.length;
+    }
+
+    function logout() {
+        localStorage.clear();
+        location.reload();
     }
 
     checkSession();

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Dice & Board | Мій Профіль</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: Arial, sans-serif; background: #f8fafc; padding: 20px; }
+        .container { max-width: 700px; margin: 40px auto; }
+        header { background: #1e293b; color: white; padding: 20px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .profile-box { background: white; padding: 30px; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.02); }
+        .avatar { width: 80px; height: 80px; background: #3b82f6; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: bold; margin-bottom: 15px; }
+        textarea { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #cbd5e1; border-radius: 8px; font-family: Arial, sans-serif; }
+        .btn { border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; text-decoration: none; display: inline-block; text-align: center; }
+        .btn-blue { background: #3b82f6; color: white; }
+        .btn-gray { background: #64748b; color: white; margin-left: 10px; }
+        .logout-btn { background: #ef4444; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; margin-top: 5px; font-size: 11px; }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <header>
+        <div>
+            <h1>👤 Мій Профіль</h1>
+            <span id="user-badge">Завантаження...</span> <br>
+            <button class="logout-btn" onclick="logout()">Вийти</button>
+        </div>
+        <a href="index.html" class="btn btn-gray" style="margin: 0;">🎲 В каталог</a>
+    </header>
+
+    <div class="profile-box">
+        <div class="avatar" id="profile-avatar">-</div>
+        <h2 id="profile-name">Завантаження...</h2>
+        <p style="color: #64748b; margin-bottom: 15px;">Статус: Клієнт магазину</p>
+        
+        <label style="font-weight: bold; display: block; margin-top: 15px;">Про себе (Опис профілю):</label>
+        <textarea id="profile-bio-text" rows="5" placeholder="Розкажіть про себе..."></textarea>
+        
+        <button class="btn btn-blue" onclick="saveBio()">Зберегти зміни</button>
+        <a href="index.html" class="btn btn-gray">↩️ Назад до ігор</a>
+        
+        <p id="bio-success-msg" style="color: #10b981; display: none; margin-top: 15px; font-weight: bold;">✔️ Опис успішно оновлено в базі даних!</p>
+    </div>
+
+</div>
+
+<script>
+    // Перевірка сесії. Якщо токена немає — повертаємо на головну форму входу
+    const user = localStorage.getItem('username');
+    const token = localStorage.getItem('token');
+    if (!user || !token) { location.href = 'index.html'; }
+
+    async function loadUserProfile() {
+        document.getElementById('user-badge').innerText = `Користувач: ${user}`;
+        
+        const res = await fetch(`/api/user/${user}`);
+        const data = await res.json();
+        
+        document.getElementById('profile-name').innerText = data.username;
+        document.getElementById('profile-avatar').innerText = data.username[0].toUpperCase();
+        document.getElementById('profile-bio-text').value = data.bio || '';
+    }
+
+    async function saveBio() {
+        const bio = document.getElementById('profile-bio-text').value;
+
+        const res = await fetch('/api/user/update-bio', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: user, token, bio })
+        });
+
+        if(res.status === 200) {
+            const msg = document.getElementById('bio-success-msg');
+            msg.style.display = 'block';
+            setTimeout(() => msg.style.display = 'none', 3000);
+        }
+    }
+
+    function logout() {
+        localStorage.clear();
+        location.href = 'index.html';
+    }
+
+    loadUserProfile();
+</script>
+</body>
+</html>
